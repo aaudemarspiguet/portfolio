@@ -107,22 +107,31 @@
   --radius-sheet: 34px;                 /* sheets and peek cards */
   --radius-logo: 22.5%;                 /* org and school logos */
 
-  /* Concentric nesting: a rounded thing inside a rounded thing takes the outer radius minus the gap,
-     so both curves share one center. These are the shapes above, nested. Where the gap is bigger than
-     the outer radius (so this would be 0 or less), the inner piece keeps its own shape, as Apple does. */
-  --stage-inset: 14px;                  /* boot screen, the stage's bottom bar, the terminal's screen */
-  --radius-screen: calc(var(--radius-panel) - var(--stage-inset)); /* 10px: a screen in a panel */
-  --radius-panel-btn: var(--radius-screen); /* 10px: a button in a panel's corner */
-  --sheet-inset: 14px;                  /* the X and stepper capsules: 34 - 14 = 20, half their 40px */
-  --sheet-foot-inset: 16px;
-  --radius-sheet-btn: calc(var(--radius-sheet) - var(--sheet-foot-inset)); /* 18px: footer buttons */
+  /* Concentric nesting, worked out by CSS rather than by hand. A rounded container says how round it is
+     (--nest-r) and how far in its contents sit (--nest-pad), and uses both for its own radius and
+     padding. A rounded thing in its corner takes
+       border-radius: max(0px, calc(var(--nest-r) - var(--nest-pad)));
+     which reads the nearest container's values on that element, so changing a container's radius or
+     padding (a token, a media query, a phone that goes full bleed) carries to everything inside it.
+     A capsule in a corner keeps its capsule shape, and the gap around it is worked out from its
+     size instead: gap = (container height - capsule height) / 2.
+     Where the gap is bigger than the container's radius, the formula gives 0. Those pieces keep their
+     own shape (a photo in a framed card, a logo in a padded row) rather than turn square, as Apple
+     does. src/styles/radius.test.ts checks every rule here, and e2e/concentric.spec.ts measures the
+     real page. */
+  --nest-r: 0px;                        /* defaults, so a corner rule outside any container is square */
+  --nest-pad: 0px;
+  --stage-inset: 14px;                  /* stage and terminal: boot screen, bottom bar, terminal screen */
+  --sheet-foot-inset: 16px;             /* sheet and peek footers */
   --menu-inset: 8px;
-  --radius-menu-item: calc(var(--radius-menu) - var(--menu-inset)); /* 18px: a menu row's highlight */
   --tile-inset: 8px;
-  --radius-tile-img: calc(var(--radius-card) - var(--tile-inset)); /* 8px: the image in a tile */
   --tour-inset: 6px;
-  --radius-tour: calc(var(--radius-btn) + var(--tour-inset)); /* 18px: the tour note around its buttons */
-
+  --radius-tour: calc(var(--radius-btn) + var(--tour-inset)); /* 18px: the tour note around its 12px buttons */
+  /* Glass control sizes. Bars around them take their padding from these. */
+  --ctl-sm: 24px;                       /* the stage deck's arrows */
+  --ctl-md: 36px;                       /* the desktop nav's icon buttons, the stage deck */
+  --ctl-lg: 40px;                       /* phone bar buttons, a sheet's X and stepper */
+  --mbar-h: 44px;                       /* the phone bar's pills */
   --mbar-top: 8px;                      /* phones: space between the top of the screen and the bar's pills */
 
   /* Layout: 1120px column with 16px gutters so nav pill and stage edges align exactly. */
