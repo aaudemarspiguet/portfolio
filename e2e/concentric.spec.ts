@@ -43,6 +43,8 @@ function misses(page: Page) {
     const shown = (el: Element) => {
       const box = el.getBoundingClientRect();
       if (box.width < 2 || box.height < 2) return false;
+      // Visually hidden (screen-reader only) until focused.
+      if (getComputedStyle(el).clip === "rect(0px, 0px, 0px, 0px)") return false;
       for (let n: Element | null = el; n; n = n.parentElement) {
         const cs = getComputedStyle(n);
         if (cs.visibility === "hidden" || cs.display === "none" || Number(cs.opacity) === 0) return false;
@@ -75,7 +77,11 @@ function misses(page: Page) {
         const dx = corner.endsWith("Left") ? E.left - R.left : R.right - E.right;
         const dy = corner.startsWith("Top") ? E.top - R.top : R.bottom - E.bottom;
         if (dx >= outer - 0.5 || dy >= outer - 0.5) continue; // further in than the curve: its own shape
-        if (clips && dx < 0.5 && dy < 0.5) continue; // flush and clipped: the container rounds it
+        // Flush with an edge of a container that clips: the container's own curve trims it.
+        if (clips && (dx < 0.5 || dy < 0.5)) continue;
+        // Smaller than the corner itself both ways: an icon or a glyph (the drawn iPhone's
+        // battery), not a surface nested in the container.
+        if (E.width < outer && E.height < outer) continue;
         const inner = radius(el, corner);
         const lo = Math.max(0, outer - Math.max(dx, dy));
         const hi = Math.max(0, outer - Math.min(dx, dy));
@@ -120,7 +126,7 @@ for (const section of ["Projects", "Experience", "About"] as const) {
 
 test("the More menu", async ({ page }) => {
   await openSite(page);
-  await press(page, 'button[aria-label="More"]');
+  await press(page, 'button[aria-label="More"]:visible');
   await expect(page.locator(".ln-gmenu")).toBeVisible();
   await expectConcentric(page, "More menu");
 });
