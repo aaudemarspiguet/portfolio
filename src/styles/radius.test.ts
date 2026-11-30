@@ -102,6 +102,7 @@ describe("corner radii", () => {
   // it has stopped following its container.
   const CORNERS = [
     ".ln-stage__bar > .ln-btn",
+    ".ln-keys button:focus-visible",
     ".ln-tour .ln-btn",
     ".ln-boot__screen",
     ".ln-peek__actions .ln-btn",
