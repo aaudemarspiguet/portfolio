@@ -9,6 +9,7 @@ describe("readPerfFlags", () => {
       noaa: false,
       noshadow: false,
       noglass: false,
+      lens: false,
       fov: null,
       front: null,
       camz: null,
@@ -22,6 +23,7 @@ describe("readPerfFlags", () => {
       noaa: false,
       noshadow: true,
       noglass: true,
+      lens: false,
       fov: null,
       front: null,
       camz: null,
@@ -39,6 +41,11 @@ describe("readPerfFlags", () => {
     expect(readPerfFlags("#debug&dpr=abc").dpr).toBeNull();
     expect(readPerfFlags("#debug&dpr=9").dpr).toBeNull();
     expect(readPerfFlags("#debug&dpr=0.75").dpr).toBe(0.75);
+  });
+
+  it("reads the lens test switch, which reloads like the others", () => {
+    expect(readPerfFlags("#lens&debug")).toMatchObject({ lens: true, debug: true });
+    expect(perfFlagsDiffer(readPerfFlags("#debug"), readPerfFlags("#debug&lens"))).toBe(true);
   });
 
   it("leaves ordinary anchors alone", () => {

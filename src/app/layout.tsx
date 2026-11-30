@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, Geist_Mono, Neonderthaw } from "next/font/google";
+import { DomLens } from "@/components/DomLens";
 import { NavBar } from "@/components/NavBar";
 import { StudioViewProvider } from "@/components/StudioViewProvider";
 import { ThemeScript } from "@/components/ThemeToggle";
@@ -60,6 +61,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <StudioViewProvider>
           <NavBar workSlugs={workSlugs} />
           <div id="main">{children}</div>
+          <DomLens />
         </StudioViewProvider>
       </body>
     </html>

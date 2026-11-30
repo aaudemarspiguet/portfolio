@@ -7,6 +7,8 @@
  *   #debug&noaa            no antialiasing
  *   #debug&noshadow        no shadows
  *   #debug&noglass         no blur behind the glass bars and buttons
+ *   #lens                  test: real refraction behind the glass (src/lib/lens.ts), both views
+ *   #lens&debug            the same, with the lens's own numbers in the readouts
  *
  * And for tuning the room's wide shot on a phone (see lib/roomFrame):
  *
@@ -22,6 +24,7 @@ export type PerfFlags = {
   noaa: boolean;
   noshadow: boolean;
   noglass: boolean;
+  lens: boolean;
   fov: number | null;
   front: number | null;
   camz: number | null;
@@ -46,6 +49,7 @@ export function readPerfFlags(hash: string): PerfFlags {
     noaa: has("noaa"),
     noshadow: has("noshadow"),
     noglass: has("noglass"),
+    lens: has("lens"),
     fov: num("fov", 20, 100),
     front: num("front", -2.5, 3),
     camz: num("camz", 1, 8),

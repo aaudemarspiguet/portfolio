@@ -24,6 +24,7 @@ import { msToNextMinute } from "@/lib/clock";
 import { holdRunway as holdStageRunway, setBars } from "@/lib/phoneBars";
 import { isParked, parkContext, restoreParked } from "@/lib/glContext";
 import { perfFlagsDiffer, readPerfFlags } from "@/lib/perfFlags";
+import { createRoomLens } from "./roomLens";
 import { fitWideShot, floorEdge } from "@/lib/roomFrame";
 import { deviceLookDir, levelReach, FLAT, tiltOffsets } from "@/lib/tiltLook";
 
@@ -280,7 +281,8 @@ export default function StudioRoom({
     const flags = readPerfFlags(window.location.hash);
     let renderer: THREE.WebGLRenderer;
     try {
-      renderer = new THREE.WebGLRenderer({ canvas, antialias: !flags.noaa, powerPreference: "high-performance" });
+      // With #lens the room renders into a texture, which takes the antialiasing instead (roomLens).
+      renderer = new THREE.WebGLRenderer({ canvas, antialias: !flags.noaa && !flags.lens, powerPreference: "high-performance" });
     } catch {
       callbacksRef.current.onWebglFailed();
       return;
@@ -295,6 +297,15 @@ export default function StudioRoom({
     renderer.shadowMap.enabled = !flags.noshadow;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.shadowMap.autoUpdate = false;
+
+    // #lens: the room renders into the lens's texture, then the lens draws it to the screen, bent
+    // under the glass. Without it, nothing here changes: the room renders straight to the screen.
+    const lens = flags.lens ? createRoomLens(renderer, canvas, flags.noaa ? 0 : 4) : null;
+    function renderScene() {
+      if (lens) renderer.setRenderTarget(lens.target);
+      renderer.render(scene, camera);
+      if (lens) renderer.setRenderTarget(null);
+    }
 
     let shadowDirty = true;
     let shadowRedraws = 0;
@@ -331,7 +342,8 @@ export default function StudioRoom({
         shadowDirty = false;
         shadowRedraws++;
       }
-      renderer.render(scene, camera);
+      renderScene();
+      lens?.present();
       needsFrame = false;
       callbacksRef.current.onProgress?.(1);
       callbacksRef.current.onReady();
@@ -1867,6 +1879,7 @@ export default function StudioRoom({
       const canvasH = Math.max(r.height, canvas.getBoundingClientRect().height);
       renderer.setSize(r.width, canvasH, false);
       sizeFocusMask();
+      lens?.resize();
       camera.aspect = aspect;
       // The canvas starts above the stage by the same amount it runs past it below.
       const above = Math.max(0, r.top - canvas.getBoundingClientRect().top);
@@ -1941,6 +1954,7 @@ export default function StudioRoom({
         `${stats.calls} calls · ${(stats.tris / 1000).toFixed(1)}k tris · ${info.programs?.length ?? 0} shaders · ${info.memory.textures} tex · ${shadowRedraws} shadow redraws`,
         `dpr ${dpr} · ${debugSize.x}×${debugSize.y} · aa ${flags.noaa ? "off" : "on"} · shadows ${flags.noshadow ? "off" : "on"} · glass ${flags.noglass ? "off" : "on"}`,
         cameraLine(),
+        ...(lens ? [lens.stats()] : []),
       ].join("\n");
       stats.t0 = now;
       stats.draws = stats.gaps = stats.gapSum = stats.gapMax = stats.cpu = 0;
@@ -1964,6 +1978,7 @@ export default function StudioRoom({
       rafId = requestAnimationFrame(frame);
       // The room stays loaded behind the plain view; it draws nothing until you switch back.
       if (document.documentElement.dataset.view === "plain") {
+        lens?.release();
         lastT = now;
         return;
       }
@@ -2127,6 +2142,7 @@ export default function StudioRoom({
         animating = true;
       }
 
+      const lensMoved = lens ? lens.scan() : false;
       const drawing = animating || needsFrame || (ambient && now - lastDraw > 32);
       if (flags.debug) {
         // Time between back-to-back drawn frames: what dragging actually feels like.
@@ -2145,7 +2161,7 @@ export default function StudioRoom({
           shadowDirty = false;
           shadowRedraws++;
         }
-        renderer.render(scene, camera);
+        renderScene();
         needsFrame = false;
         lastDraw = now;
         if (flags.debug) {
@@ -2155,6 +2171,11 @@ export default function StudioRoom({
           stats.calls = renderer.info.render.calls;
           stats.tris = renderer.info.render.triangles;
         }
+        lens?.present();
+        drawFocus();
+      } else if (lensMoved) {
+        // Only the glass moved (a sheet rising over a still room): bend the last picture again.
+        lens?.present();
         drawFocus();
       }
       if (flags.debug) writeStats(now);
@@ -2167,7 +2188,8 @@ export default function StudioRoom({
       shadowDirty = false;
       shadowRedraws++;
     }
-    renderer.render(scene, camera);
+    renderScene();
+    lens?.present();
     needsFrame = false;
     sceneBuilt = true;
     callbacksRef.current.onProgress?.(0.68);
@@ -2181,6 +2203,7 @@ export default function StudioRoom({
 
     return () => {
       readyEmitted = true;
+      lens?.dispose();
       if (safetyTimer) clearTimeout(safetyTimer);
       if (fontTimer) clearTimeout(fontTimer);
       cancelAnimationFrame(rafId);

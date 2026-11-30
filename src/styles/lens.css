@@ -1,0 +1,76 @@
+/*
+ * #lens test build (see lib/lens.ts). Nothing here applies without #lens: every rule hangs off
+ * data-lens, which only the lens code sets, or off the layers it adds.
+ */
+
+/* A lensed panel drops its CSS blur (it would smear the bend) and keeps a lighter tint, so the
+   bent picture shows through. Radius, shadow and padding are untouched. */
+[data-lens] {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+:root {
+  --glass-lens: rgba(255, 255, 255, 0.16);
+  --glass-lens-edge: rgba(255, 255, 255, 0.45);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --glass-lens: rgba(30, 30, 34, 0.18);
+    --glass-lens-edge: rgba(255, 255, 255, 0.1);
+  }
+}
+:root[data-theme="dark"] {
+  --glass-lens: rgba(30, 30, 34, 0.18);
+  --glass-lens-edge: rgba(255, 255, 255, 0.1);
+}
+[data-lens="room"],
+[data-lens="dom"] {
+  background: linear-gradient(180deg, var(--glass-lens-edge), transparent 55%), var(--glass-lens) !important;
+}
+
+/* The page copies that sit under the top bar in plain view, just below the header (z 41). */
+.ln-lens-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  pointer-events: none;
+  overflow: hidden;
+  contain: strict;
+}
+.ln-lens-defs { position: absolute; width: 0; height: 0; }
+.ln-lens-mirror {
+  position: absolute;
+  top: 0;
+  left: 0;
+  overflow: hidden;
+  /* Clip to the bar's own corner radius, read from the bar each frame. */
+  isolation: isolate;
+  background: var(--paper);
+}
+.ln-lens-mirror__lens { position: absolute; overflow: hidden; }
+.ln-lens-mirror__page {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+}
+.ln-lens-mirror__page * { animation-play-state: paused !important; }
+
+/* #lens&debug readout for the page lens: the #debug readout's look, at the bottom of the screen. */
+.ln-lens-perf {
+  position: fixed;
+  z-index: 60;
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + var(--space-4, 16px));
+  transform: translateX(-50%);
+  max-width: calc(100vw - 2 * var(--space-4, 16px));
+  padding: 6px 10px;
+  border-radius: var(--radius-block);
+  background: rgba(13, 13, 16, 0.82);
+  color: #e6edf3;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.14);
+  font: 500 10px/1.5 var(--font-mono);
+  white-space: pre;
+  overflow: hidden;
+  pointer-events: none;
+}
