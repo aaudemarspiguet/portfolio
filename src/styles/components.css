@@ -106,6 +106,7 @@ html[data-view="plain"] #room {
   height: auto;
   margin: 0;
   overflow: visible;
+  --nest-r: 0px;
   border-radius: 0;
   box-shadow: none;
   background: transparent;
@@ -214,8 +215,8 @@ html[data-view="plain"] #hero .ln-room-hero__screen {
   align-items: center;
   gap: 12px;
   height: var(--layout-nav);
-  /* 6px on the right as above and below, so the 36px capsules nest in the 48px bar (24 - 6 = 18). */
-  padding: 0 6px 0 18px;
+  /* The capsules nest in the bar: the gap on the right is the gap above and below, (48 - 36) / 2. */
+  padding: 0 calc((var(--layout-nav) - var(--ctl-md)) / 2) 0 18px;
   border-radius: var(--radius-control);
   background: linear-gradient(180deg, var(--glass-edge), transparent 55%), var(--glass);
   -webkit-backdrop-filter: saturate(190%) blur(26px);
@@ -261,8 +262,8 @@ html[data-view="plain"] #hero .ln-room-hero__screen {
 .ln-icon-btn {
   display: inline-grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
+  width: var(--ctl-md);
+  height: var(--ctl-md);
   padding: 0;
   border: 0;
   border-radius: var(--radius-control);
@@ -300,7 +301,9 @@ html[data-view="plain"] #hero .ln-room-hero__screen {
   margin-top: 72px;
   margin-bottom: max(16px, env(safe-area-inset-bottom, 0px));
   overflow: hidden;
-  border-radius: var(--radius-panel);
+  --nest-r: var(--radius-panel);
+  --nest-pad: var(--stage-inset);
+  border-radius: var(--nest-r);
   background: #141519;
   box-shadow: 0 0 0 1px var(--rule);
 }
@@ -322,9 +325,9 @@ html[data-view="plain"] #hero .ln-room-hero__screen {
 }
 .ln-stage__bar {
   position: absolute;
-  bottom: var(--stage-inset);
-  left: var(--stage-inset);
-  right: var(--stage-inset);
+  bottom: var(--nest-pad);
+  left: var(--nest-pad);
+  right: var(--nest-pad);
   z-index: 4;
   display: flex;
   flex-wrap: wrap;
@@ -334,8 +337,8 @@ html[data-view="plain"] #hero .ln-room-hero__screen {
   pointer-events: none;
 }
 .ln-stage__bar > * { pointer-events: auto; }
-/* The bar's buttons sit in the stage's bottom corner: 24 - 14 = 10. */
-.ln-stage__bar > .ln-btn { border-radius: var(--radius-panel-btn); }
+/* The bar's buttons sit in the stage's bottom corners: 24 - 14 = 10. */
+.ln-stage__bar > .ln-btn { border-radius: max(0px, calc(var(--nest-r) - var(--nest-pad))); }
 /* The bar floats over the room, so its buttons and the deck are glass like the tour note and the
    top bar, not solid paper (a dark slab over the room in dark mode). */
 .ln-stage__bar > .ln-btn:not(.ln-btn--primary):not(.ln-btn--ink):not(.ln-btn--text),
@@ -352,8 +355,9 @@ html[data-view="plain"] #hero .ln-room-hero__screen {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 36px;
-  padding: 0 6px 0 12px; /* 6px on the right as above and below: 18 - 6 = 12, the buttons' own radius */
+  height: var(--ctl-md);
+  /* The arrows nest: the gap on the right is the gap above and below, (36 - 24) / 2. */
+  padding: 0 calc((var(--ctl-md) - var(--ctl-sm)) / 2) 0 12px;
   border-radius: var(--radius-control);
   color: var(--ink);
   font: 500 12px/1 var(--font-mono);
@@ -381,8 +385,8 @@ html[data-view="plain"] #hero .ln-room-hero__screen {
 .ln-deck__btn {
   display: inline-grid;
   place-items: center;
-  width: 24px;
-  height: 24px;
+  width: var(--ctl-sm);
+  height: var(--ctl-sm);
   padding: 0;
   border: 0;
   border-radius: var(--radius-control);
@@ -438,13 +442,13 @@ html[data-noglass] * {
 
 .ln-keys {
   position: absolute;
-  left: 14px;
-  bottom: 14px;
+  left: var(--nest-pad);
+  bottom: var(--nest-pad);
   z-index: 5;
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  max-width: calc(100% - 28px);
+  max-width: calc(100% - 2 * var(--nest-pad));
 }
 .ln-keys button {
   position: absolute;
@@ -460,7 +464,8 @@ html[data-noglass] * {
   clip: auto;
   padding: 0 12px;
   border: 0;
-  border-radius: var(--radius-control);
+  /* Shown in the stage's bottom corner, where the bar's buttons sit, so it takes their shape. */
+  border-radius: max(0px, calc(var(--nest-r) - var(--nest-pad)));
   background: var(--card);
   color: var(--ink);
   box-shadow: var(--shadow-control);
@@ -481,8 +486,10 @@ html[data-noglass] * {
   gap: 6px 14px;
   width: max-content;
   max-width: min(640px, calc(100% - 28px));
-  padding: var(--tour-inset);
-  border-radius: var(--radius-tour);
+  --nest-r: var(--radius-tour);
+  --nest-pad: var(--tour-inset);
+  padding: var(--nest-pad);
+  border-radius: var(--nest-r);
   background: linear-gradient(180deg, var(--glass-edge), transparent 55%), var(--glass);
   -webkit-backdrop-filter: saturate(190%) blur(26px);
   backdrop-filter: saturate(190%) blur(26px);
@@ -544,6 +551,7 @@ html[data-noglass] * {
   align-items: center;
   gap: 4px;
 }
+.ln-tour .ln-btn { border-radius: max(0px, calc(var(--nest-r) - var(--nest-pad))); } /* 18 - 6 = 12, the buttons' own shape */
 .ln-tour__count {
   padding: 0 6px;
   color: var(--ink-muted);
@@ -641,14 +649,14 @@ html[data-boot="revealing"] .ln-mbar {
   container-type: size;
   display: grid;
   place-items: center;
+  /* The same monitor as the stage, so the screen sits where the room will. */
+  --nest-r: var(--radius-panel);
+  --nest-pad: var(--stage-inset);
 }
 .ln-boot__screen {
   position: absolute;
-  left: var(--stage-inset);
-  top: var(--stage-inset);
-  right: var(--stage-inset);
-  bottom: var(--stage-inset);
-  border-radius: var(--radius-screen);
+  inset: var(--nest-pad);
+  border-radius: max(0px, calc(var(--nest-r) - var(--nest-pad)));
   background: var(--paper);
   color: var(--ink);
   display: grid;
@@ -923,8 +931,9 @@ html[data-boot="revealing"] .ln-mbar {
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  /* The sheets' radius, so the 40px X nests in the corner at the same 14px inset. */
-  border-radius: var(--radius-sheet);
+  /* The sheets' radius, so the 40px X nests in the corner the same way. */
+  --nest-r: var(--radius-sheet);
+  border-radius: var(--nest-r);
   background: linear-gradient(180deg, var(--glass-edge), transparent 24px), var(--glass-sheet);
   -webkit-backdrop-filter: blur(24px) saturate(190%);
   backdrop-filter: blur(24px) saturate(190%);
@@ -938,7 +947,9 @@ html[data-boot="revealing"] .ln-mbar {
   grid-template-columns: 44px minmax(0, 1fr) 44px;
   align-items: center;
   gap: 8px;
-  padding: var(--sheet-inset) var(--sheet-inset) 4px;
+  /* The X is a capsule in the corner: 34 - 40 / 2 = 14 from the top and side. */
+  --nest-pad: calc(var(--nest-r) - var(--ctl-lg) / 2);
+  padding: var(--nest-pad) var(--nest-pad) 4px;
 }
 .ln-peek__body {
   min-height: 0;
@@ -996,12 +1007,14 @@ html[data-boot="revealing"] .ln-mbar {
   align-items: center;
   justify-content: space-between;
   gap: 12px 24px;
-  padding: 16px var(--peek-pad);
+  --nest-pad: var(--sheet-foot-inset);
+  padding: var(--nest-pad) var(--peek-pad);
   border-top: 1px solid var(--rule);
 }
 .ln-peek__go { display: flex; align-items: center; gap: 12px; }
-/* Footer buttons in a peek card take the same shape as in a sheet's footer. */
-.ln-peek__actions .ln-btn { border-radius: var(--radius-sheet-btn); }
+/* Footer buttons sit in the card's bottom corners: 34 - 16 = 18, as in a sheet's footer. The side
+   gap is wider on a desktop, which only lets the corner be rounder, never flatter. */
+.ln-peek__actions .ln-btn { border-radius: max(0px, calc(var(--nest-r) - var(--nest-pad))); }
 .ln-peek__icon {
   width: 16px;
   height: 16px;
@@ -1030,9 +1043,11 @@ html[data-boot="revealing"] .ln-mbar {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: var(--tile-inset) var(--tile-inset) 12px;
+  --nest-r: var(--radius-card);
+  --nest-pad: var(--tile-inset);
+  padding: var(--nest-pad) var(--nest-pad) 12px;
   border: 0;
-  border-radius: var(--radius-card);
+  border-radius: var(--nest-r);
   background: var(--card);
   color: var(--ink);
   box-shadow: 0 0 0 1px var(--rule);
@@ -1053,7 +1068,7 @@ html[data-boot="revealing"] .ln-mbar {
   aspect-ratio: 4 / 3;
   object-fit: cover;
   object-position: center top;
-  border-radius: var(--radius-tile-img); /* 16 - 8 = 8 */
+  border-radius: max(0px, calc(var(--nest-r) - var(--nest-pad))); /* 16 - 8 = 8 */
   background: var(--paper-sunk);
 }
 .ln-alltile b {
@@ -1104,8 +1119,10 @@ html[data-boot="revealing"] .ln-mbar {
   max-height: 100%;
   overflow: auto;
   /* A small monitor, like the stage: 24px outside, and the screen 10px at the 14px inset. */
-  padding: var(--stage-inset);
-  border-radius: var(--radius-panel);
+  --nest-r: var(--radius-panel);
+  --nest-pad: var(--stage-inset);
+  padding: var(--nest-pad);
+  border-radius: var(--nest-r);
   background: #2a2a2d;
   box-shadow: 0 30px 60px rgba(0, 0, 0, 0.4);
 }
@@ -1117,7 +1134,7 @@ html[data-boot="revealing"] .ln-mbar {
 .ln-term .ln-btn:not(.ln-btn--primary):not(.ln-btn--ink):hover { background: rgba(255, 255, 255, 0.14); color: #fff; }
 .ln-term__screen {
   padding: 22px 24px;
-  border-radius: var(--radius-screen);
+  border-radius: max(0px, calc(var(--nest-r) - var(--nest-pad)));
   background: #0d1117;
   color: #e6edf3;
   font: 400 14px/1.7 var(--font-mono);
@@ -1274,11 +1291,11 @@ html[data-boot="revealing"] .ln-mbar {
 .ln-iphone {
   position: relative;
   display: block;
-  --iphone-radius: 38px;
-  --iphone-bezel: 9px;
   width: min(232px, 100%);
-  padding: var(--iphone-bezel);
-  border-radius: var(--iphone-radius);
+  --nest-r: 38px; /* radius-own: a drawn iPhone's corner, not one of the page's shapes */
+  --nest-pad: 9px; /* the bezel */
+  padding: var(--nest-pad);
+  border-radius: var(--nest-r);
   background: #141416;
   box-shadow:
     0 0 0 2px #4e4e54,
@@ -1291,17 +1308,18 @@ html[data-boot="revealing"] .ln-mbar {
   width: 2.5px;
   background: #5c5c63;
 }
+/* radius-own: the side buttons are drawn hardware, rounded only on their outer edge. */
 .ln-iphone__btn--action { left: -4px; top: 15%; height: 18px; border-radius: 2px 0 0 2px; }
-.ln-iphone__btn--vol1 { left: -4px; top: 22%; height: 32px; border-radius: 2px 0 0 2px; }
-.ln-iphone__btn--vol2 { left: -4px; top: 30%; height: 32px; border-radius: 2px 0 0 2px; }
-.ln-iphone__btn--power { right: -4px; top: 24%; height: 46px; border-radius: 0 2px 2px 0; }
+.ln-iphone__btn--vol1 { left: -4px; top: 22%; height: 32px; border-radius: 2px 0 0 2px; } /* radius-own: drawn hardware */
+.ln-iphone__btn--vol2 { left: -4px; top: 30%; height: 32px; border-radius: 2px 0 0 2px; } /* radius-own: drawn hardware */
+.ln-iphone__btn--power { right: -4px; top: 24%; height: 46px; border-radius: 0 2px 2px 0; } /* radius-own: drawn hardware */
 .ln-iphone__screen {
   position: relative;
   display: flex;
   flex-direction: column;
   overflow: hidden;
   aspect-ratio: 390 / 844;
-  border-radius: calc(var(--iphone-radius) - var(--iphone-bezel)); /* 38 - 9 = 29 */
+  border-radius: max(0px, calc(var(--nest-r) - var(--nest-pad))); /* 38 - 9 = 29 */
   background: #fcfbf9;
 }
 .ln-iphone__status {
@@ -1345,7 +1363,9 @@ html[data-boot="revealing"] .ln-mbar {
   width: 15px;
   height: 8px;
   border: 1px solid currentColor;
-  border-radius: 2.5px;
+  --nest-r: 2.5px; /* radius-own: a drawn battery icon, too small for a token */
+  --nest-pad: 2px; /* its 1px outline and 1px gap */
+  border-radius: var(--nest-r);
   padding: 1px;
 }
 .ln-iphone__bat::before {
@@ -1353,7 +1373,7 @@ html[data-boot="revealing"] .ln-mbar {
   display: block;
   width: 100%;
   height: 100%;
-  border-radius: 1px;
+  border-radius: max(0px, calc(var(--nest-r) - var(--nest-pad)));
   background: currentColor;
 }
 .ln-iphone__bat::after {
@@ -1364,7 +1384,7 @@ html[data-boot="revealing"] .ln-mbar {
   width: 1.5px;
   height: 3.5px;
   transform: translateY(-50%);
-  border-radius: 0 1px 1px 0;
+  border-radius: 0 1px 1px 0; /* radius-own: the battery's nub, rounded on its outer edge */
   background: currentColor;
 }
 .ln-iphone__screen video,
@@ -1868,8 +1888,8 @@ html[data-boot="revealing"] .ln-mbar {
 .ln-gbtn {
   display: inline-grid;
   place-items: center;
-  width: 40px;
-  height: 40px;
+  width: var(--ctl-lg);
+  height: var(--ctl-lg);
   padding: 0;
   border: 0;
   border-radius: var(--radius-control);
@@ -1924,8 +1944,10 @@ html[data-boot="revealing"] .ln-mbar {
   z-index: 45;
   min-width: 230px;
   max-width: calc(100vw - 16px);
-  padding: var(--menu-inset);
-  border-radius: var(--radius-menu);
+  --nest-r: var(--radius-menu);
+  --nest-pad: var(--menu-inset);
+  padding: var(--nest-pad);
+  border-radius: var(--nest-r);
   /* Liquid Glass: a mostly solid lens, a bright rim on top, and a soft light falling inside. */
   background:
     radial-gradient(120% 60% at 50% 0%, var(--glass-edge), transparent 60%),
@@ -1955,7 +1977,7 @@ html[data-boot="revealing"] .ln-mbar {
   min-height: 44px;
   padding: 8px 12px;
   border: 0;
-  border-radius: var(--radius-menu-item); /* 26 - 8 = 18, so a highlighted row nests in the menu */
+  border-radius: max(0px, calc(var(--nest-r) - var(--nest-pad))); /* 26 - 8 = 18, so a highlighted row nests in the menu */
   background: transparent;
   color: var(--ink);
   font: 400 17px/1.25 var(--font-sans);
@@ -2005,7 +2027,8 @@ html[data-boot="revealing"] .ln-mbar {
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  border-radius: var(--radius-sheet);
+  --nest-r: var(--radius-sheet);
+  border-radius: var(--nest-r);
   isolation: isolate;
   /* Its own layer from the first frame, so Safari blurs it while it rises. */
   will-change: transform;
@@ -2040,8 +2063,9 @@ html[data-boot="revealing"] .ln-mbar {
   grid-template-columns: 44px minmax(0, 1fr) minmax(44px, auto);
   align-items: center;
   gap: 8px;
-  /* The X and the stepper sit 14px from the top and sides: 34 - 14 = 20, half their 40px height. */
-  padding: var(--sheet-inset) var(--sheet-inset) 8px;
+  /* The X and the stepper are capsules in the corners: 34 - 40 / 2 = 14 from the top and sides. */
+  --nest-pad: calc(var(--nest-r) - var(--ctl-lg) / 2);
+  padding: var(--nest-pad) var(--nest-pad) 8px;
   touch-action: none;
   cursor: grab;
   user-select: none;
@@ -2069,7 +2093,7 @@ html[data-boot="revealing"] .ln-mbar {
   box-shadow: inset 0 1px 0 var(--glass-edge), inset 0 0 0 0.5px var(--glass-ring);
 }
 .ln-gsheet__x:hover { background: var(--glass-fill-hover); }
-.ln-gsheet__x { width: 40px; height: 40px; }
+.ln-gsheet__x { width: var(--ctl-lg); height: var(--ctl-lg); }
 .ln-gsheet__x svg { width: 16px; height: 16px; stroke-width: 2.2; }
 .ln-gsheet__title {
   margin: 0;
@@ -2094,7 +2118,7 @@ html[data-boot="revealing"] .ln-mbar {
   display: inline-flex;
   border-radius: var(--radius-control);
 }
-.ln-gsheet__stepper .ln-gbtn { width: 40px; height: 40px; }
+.ln-gsheet__stepper .ln-gbtn { width: var(--ctl-lg); height: var(--ctl-lg); }
 .ln-gsheet__stepper .ln-gbtn svg { width: 18px; height: 18px; stroke-width: 2.2; }
 .ln-gsheet__body {
   flex: 1 1 auto;
@@ -2112,11 +2136,12 @@ html[data-boot="revealing"] .ln-mbar {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 12px var(--sheet-foot-inset) var(--sheet-foot-inset);
+  --nest-pad: var(--sheet-foot-inset);
+  padding: 12px var(--nest-pad) var(--nest-pad);
   border-top: 1px solid var(--rule);
 }
 /* Footer buttons sit in the sheet's bottom corners: 34 - 16 = 18. */
-.ln-gsheet__foot .ln-btn { border-radius: var(--radius-sheet-btn); }
+.ln-gsheet__foot .ln-btn { border-radius: max(0px, calc(var(--nest-r) - var(--nest-pad))); }
 /* The room's peeks inside a sheet keep their production type. */
 .ln-gsheet__body h2 {
   margin: 0;
@@ -2148,7 +2173,8 @@ html[data-boot="revealing"] .ln-mbar {
 .ln-gsheet--term .ln-gsheet__x { color: #e6edf3; background: rgba(255, 255, 255, 0.1); }
 .ln-gsheet--term .ln-gsheet__title { font-family: var(--font-mono); font-weight: 500; letter-spacing: 0; }
 .ln-gsheet--term .ln-gsheet__body { padding: 0; }
-.ln-gsheet--term .ln-term__screen { padding: 8px 20px 28px; font-size: 13px; border-radius: 0; } /* fills the sheet, which rounds and clips it */
+/* radius-own: the screen fills the sheet's body, and the sheet rounds and clips it. */
+.ln-gsheet--term .ln-term__screen { padding: 8px 20px 28px; font-size: 13px; border-radius: 0; }
 
 /* About: Me and Background as two pages under one segmented control. */
 .ln-aboutpages { display: flex; flex-direction: column; gap: 20px; }
@@ -2256,7 +2282,7 @@ html[data-boot="revealing"] .ln-mbar {
   .ln-mbar > * { pointer-events: auto; }
   .ln-mbar__title,
   .ln-mbar__end {
-    height: 44px;
+    height: var(--mbar-h);
     border-radius: var(--radius-control);
     background: linear-gradient(180deg, var(--glass-edge), transparent 55%), var(--glass);
     -webkit-backdrop-filter: saturate(190%) blur(26px);
@@ -2289,7 +2315,8 @@ html[data-boot="revealing"] .ln-mbar {
     transition: transform .2s;
   }
   .ln-mbar__title[aria-expanded="true"] svg { transform: rotate(180deg); }
-  .ln-mbar__end { display: flex; align-items: center; padding: 2px; }
+  /* The 40px buttons nest in the 44px pill: (44 - 40) / 2 all round. */
+  .ln-mbar__end { display: flex; align-items: center; padding: calc((var(--mbar-h) - var(--ctl-lg)) / 2); }
   .ln-toast { top: calc(64px + env(safe-area-inset-top, 0px)); }
 
   /* The room fills the phone edge to edge, down to Safari's toolbar. svh, not lvh: an lvh stage is
@@ -2298,7 +2325,7 @@ html[data-boot="revealing"] .ln-mbar {
   .ln-stage {
     height: 100svh;
     margin: 0 calc(-1 * var(--gut-r)) 0 calc(-1 * var(--gut-l));
-    border-radius: 0;
+    --nest-r: 0px;
     box-shadow: none;
   }
   :root[data-theme] .ln-stage,
@@ -2371,11 +2398,8 @@ html[data-boot="revealing"] .ln-mbar {
     height: 100lvh;
     margin: 0 calc(-1 * var(--gut-r)) 0 calc(-1 * var(--gut-l));
   }
-  :root .ln-boot__stage .ln-boot__screen {
-    inset: 0;
-    border-radius: 0;
-    box-shadow: none;
-  }
+  .ln-boot__stage { --nest-r: 0px; --nest-pad: 0px; }
+  :root .ln-boot__stage .ln-boot__screen { box-shadow: none; }
   .ln-boot__lock {
     /* Date and clock high on the screen, as on an iPhone lock screen. */
     padding-top: calc(clamp(24px, 6cqh, 56px) + env(safe-area-inset-top, 0px));
