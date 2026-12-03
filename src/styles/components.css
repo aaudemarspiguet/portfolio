@@ -118,6 +118,10 @@ html[data-view="plain"] #hero {
   position: relative;
   inset: auto;
   display: block;
+  /* The room's hero is a grid that centers its screen (place-items: center). Browsers now apply
+     justify-items to block layout too, so left as is, the screen shrinks to its text and centers in
+     the column. Plain view lays it out as an ordinary block that starts at the column's edge. */
+  place-items: normal;
   container-type: normal;
   background: transparent;
   opacity: 1 !important;
