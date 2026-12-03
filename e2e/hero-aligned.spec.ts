@@ -11,18 +11,10 @@ async function measure(page: Page) {
     const ws = getComputedStyle(wrap);
     const column = wrap.getBoundingClientRect().left + parseFloat(ws.paddingLeft);
     const h1 = document.querySelector("#hero h1")!.getBoundingClientRect();
-    const screen = document.querySelector("#hero .ln-room-hero__screen")!;
-    const hero = document.querySelector("#hero")!;
-    const describe = (el: Element) => {
-      const s = getComputedStyle(el);
-      const r = el.getBoundingClientRect();
-      return `${el.id || el.className}: display=${s.display} position=${s.position} width=${r.width.toFixed(1)} left=${r.left.toFixed(1)} placeItems=${s.placeItems} justifyItems=${s.justifyItems} margin=${s.margin} padding=${s.padding}`;
-    };
     return {
       column: Math.round(column),
       heroLeft: Math.round(h1.left),
       heroTop: Math.round(h1.top + scrollY),
-      debug: [describe(wrap), describe(document.querySelector("#room")!), describe(hero), describe(screen), describe(document.querySelector("#hero h1")!)],
     };
   });
 }
@@ -35,13 +27,11 @@ for (const width of [1440, 1920]) {
     expect(await view(page)).toBe("room");
     await settled(page);
     const room = await measure(page);
-    console.log(`[room ${width}]`, JSON.stringify(room, null, 1));
     await info.attach(`room-${width}`, { body: await page.screenshot(), contentType: "image/png" });
 
     await switchView(page);
     await settled(page);
     const plain = await measure(page);
-    console.log(`[plain ${width}]`, JSON.stringify(plain, null, 1));
     await info.attach(`plain-${width}`, { body: await page.screenshot(), contentType: "image/png" });
 
     expect(Math.abs(room.heroLeft - room.column)).toBeLessThanOrEqual(1);
