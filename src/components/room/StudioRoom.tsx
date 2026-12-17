@@ -875,8 +875,9 @@ export default function StudioRoom({
     /* First-visit tour */
     // Each step spotlights its objects: the room dims except for a soft glow that follows each
     // object's outline. A half-size pass draws the targets white over a black copy of the room (so
-    // anything standing in front of them still blocks the light), and a full-screen quad dims every
-    // pixel that the blurred mask doesn't cover.
+    // anything standing in front of them still blocks the light), a second half-size pass blurs that
+    // mask into a glow, and a full-screen quad dims every pixel the glow doesn't cover. The blur's 48
+    // taps run on a quarter of the screen's pixels; the full-size pass reads one.
     const TOUR_LAYER = 7;
     const FOCUS_DIM = 0.62;
     let tourStep = -1;
@@ -885,21 +886,21 @@ export default function StudioRoom({
     const focus = { cur: 0, want: 0 };
 
     const maskRT = new THREE.WebGLRenderTarget(1, 1);
+    const glowRT = new THREE.WebGLRenderTarget(1, 1);
     const maskBlack = new THREE.MeshBasicMaterial({ color: 0x000000 });
     const maskWhite = new THREE.MeshBasicMaterial({ color: 0xffffff });
-    const dimMat = new THREE.ShaderMaterial({
+    const QUAD_VERT = "varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }";
+    const glowMat = new THREE.ShaderMaterial({
       uniforms: {
         tMask: { value: maskRT.texture },
         uTexel: { value: new THREE.Vector2(1, 1) },
         uRadius: { value: 8 },
-        uAlpha: { value: 0 },
       },
-      vertexShader: "varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }",
+      vertexShader: QUAD_VERT,
       fragmentShader: `
         uniform sampler2D tMask;
         uniform vec2 uTexel;
         uniform float uRadius;
-        uniform float uAlpha;
         varying vec2 vUv;
         void main() {
           float c = texture2D(tMask, vUv).r;
@@ -918,7 +919,24 @@ export default function StudioRoom({
             }
           }
           float lit = max(c, smoothstep(0.0, 0.5, sum / total));
-          gl_FragColor = vec4(0.03, 0.03, 0.045, uAlpha * (1.0 - lit));
+          gl_FragColor = vec4(lit, lit, lit, 1.0);
+        }
+      `,
+      depthTest: false,
+      depthWrite: false,
+    });
+    const dimMat = new THREE.ShaderMaterial({
+      uniforms: {
+        tGlow: { value: glowRT.texture },
+        uAlpha: { value: 0 },
+      },
+      vertexShader: QUAD_VERT,
+      fragmentShader: `
+        uniform sampler2D tGlow;
+        uniform float uAlpha;
+        varying vec2 vUv;
+        void main() {
+          gl_FragColor = vec4(0.03, 0.03, 0.045, uAlpha * (1.0 - texture2D(tGlow, vUv).r));
         }
       `,
       transparent: true,
@@ -937,9 +955,10 @@ export default function StudioRoom({
       const w = Math.max(1, db.x >> 1);
       const h = Math.max(1, db.y >> 1);
       maskRT.setSize(w, h);
-      dimMat.uniforms.uTexel.value.set(1 / w, 1 / h);
+      glowRT.setSize(w, h);
+      glowMat.uniforms.uTexel.value.set(1 / w, 1 / h);
       // About 16 CSS pixels of glow, in half-size mask pixels.
-      dimMat.uniforms.uRadius.value = (16 * dpr) / 2;
+      glowMat.uniforms.uRadius.value = (16 * dpr) / 2;
     }
 
     // Click targets are invisible boxes; the mask passes swap every material, so they'd be drawn.
@@ -995,6 +1014,11 @@ export default function StudioRoom({
       scene.overrideMaterial = null;
       hitBoxes.forEach((o) => (o.visible = true));
       scene.background = bg;
+      // The glow pass writes every pixel of its target, so it needs no clear.
+      dimQuad.material = glowMat;
+      renderer.setRenderTarget(glowRT);
+      renderer.render(dimScene, dimCam);
+      dimQuad.material = dimMat;
       renderer.setRenderTarget(null);
       renderer.setClearColor(clearColor, clearAlpha);
       dimMat.uniforms.uAlpha.value = focus.cur;
@@ -2339,6 +2363,8 @@ export default function StudioRoom({
       disposeRoomScene(scene);
       setFocusTargets([]);
       maskRT.dispose();
+      glowRT.dispose();
+      glowMat.dispose();
       maskBlack.dispose();
       maskWhite.dispose();
       dimMat.dispose();
