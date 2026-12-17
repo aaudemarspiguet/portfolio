@@ -822,6 +822,10 @@ html[data-boot="revealing"] .ln-mbar {
 }
 .ln-room-hero:not([data-riding="true"]) { background: var(--paper); }
 .ln-room-hero[data-gone="true"] { opacity: 0; pointer-events: none; }
+/* The ride scales and fades the hero on every frame. On its own layer the compositor moves pixels
+   it already has, instead of repainting the hero's text at each new size. Only while riding, so the
+   hero at rest keeps the browser's normal text rendering. */
+.ln-room-hero[data-riding="true"] { will-change: transform, opacity; }
 
 /* One hero for both views. Before you scroll, the room's hero is the plain hero: the same type,
    spacing and paper, with no screen edge or card around it. Scrolling then scrolls the plain page,
@@ -2351,12 +2355,18 @@ html[data-boot="revealing"] .ln-mbar {
     position: absolute;
     left: 0;
     right: 0;
-    height: calc(var(--bars, 0px) * var(--hero-ext, 1));
+    /* Shrunk with a transform, not its height: StudioRoom changes --hero-ext on every frame of a
+       ride, and a height would cost a layout and a repaint of the hero each frame. It's plain paper,
+       so squashing it toward the hero looks the same. */
+    height: var(--bars, 0px);
+    transform: scaleY(var(--hero-ext, 1));
     background: var(--paper);
     pointer-events: none;
   }
-  .ln-room-hero::before { bottom: 100%; }
-  .ln-room-hero::after { top: 100%; }
+  .ln-room-hero::before { bottom: 100%; transform-origin: bottom; }
+  .ln-room-hero::after { top: 100%; transform-origin: top; }
+  .ln-room-hero[data-riding="true"]::before,
+  .ln-room-hero[data-riding="true"]::after { will-change: transform; }
   /* On phones the stage starts at the top of the page, under the bar, so the full 132px. */
   .ln-room-hero__screen { padding: 132px var(--gut-r) 8px var(--gut-l); }
   /* Plain view keeps the same runway above the hero (paper, under the status bar) and rests scrolled

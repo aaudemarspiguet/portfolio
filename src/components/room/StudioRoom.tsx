@@ -730,7 +730,8 @@ export default function StudioRoom({
       tween = {
         from: { pos: cam.pos.clone(), look: cam.look.clone() },
         to: t,
-        t0: performance.now(),
+        // Set on the move's first frame, so a slow frame right after the input can't skip ahead.
+        t0: -1,
         ms,
         step,
         done: () => {
@@ -748,33 +749,44 @@ export default function StudioRoom({
       return { x: c.left - st.left, y: c.top - st.top, w: c.width, h: c.height };
     }
 
+    // Every frame of a ride maps the screen's corners to the stage. The canvas's place and the
+    // hero's box don't change mid-ride, so they're measured once per ride (or resize): reading them
+    // each frame, right after the last frame wrote the hero's transform, forced a style and layout
+    // pass per frame.
+    let rideBox: { x: number; y: number; w: number; h: number; ex: number; ey: number; ew: number; eh: number } | null =
+      null;
+    function measureRide() {
+      const r = canvasInStage();
+      rideBox = {
+        ...r,
+        ex: heroScreenEl!.offsetLeft,
+        ey: heroScreenEl!.offsetTop,
+        ew: heroScreenEl!.offsetWidth || 1,
+        eh: heroScreenEl!.offsetHeight || 1,
+      };
+      return rideBox;
+    }
+    const corner = new THREE.Vector3();
     function screenMapping() {
       const { mesh, dims } = heroTarget();
       camera.updateMatrixWorld();
       mesh.updateMatrixWorld();
-      const r = canvasInStage();
-      const xs: number[] = [];
-      const ys: number[] = [];
-      [
-        [-1, -1],
-        [1, -1],
-        [1, 1],
-        [-1, 1],
-      ].forEach(([cx, cy]) => {
-        const v = new THREE.Vector3((cx * dims.w) / 2, (cy * dims.h) / 2, 0);
-        mesh.localToWorld(v);
-        v.project(camera);
-        xs.push(r.x + ((v.x + 1) / 2) * r.w);
-        ys.push(r.y + ((1 - v.y) / 2) * r.h);
-      });
-      const minX = Math.min(...xs);
-      const maxX = Math.max(...xs);
-      const minY = Math.min(...ys);
-      const maxY = Math.max(...ys);
-      const ex = heroScreenEl!.offsetLeft;
-      const ey = heroScreenEl!.offsetTop;
-      const ew = heroScreenEl!.offsetWidth || 1;
-      const eh = heroScreenEl!.offsetHeight || 1;
+      const { x: rx, y: ry, w: rw, h: rh, ex, ey, ew, eh } = rideBox ?? measureRide();
+      let minX = Infinity;
+      let maxX = -Infinity;
+      let minY = Infinity;
+      let maxY = -Infinity;
+      for (let i = 0; i < 4; i++) {
+        corner.set(((i === 1 || i === 2 ? 1 : -1) * dims.w) / 2, ((i >= 2 ? 1 : -1) * dims.h) / 2, 0);
+        mesh.localToWorld(corner);
+        corner.project(camera);
+        const x = rx + ((corner.x + 1) / 2) * rw;
+        const y = ry + ((1 - corner.y) / 2) * rh;
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+      }
       const sx = (maxX - minX) / ew;
       const sy = (maxY - minY) / eh;
       // Uniform scale, centered: the hero fills the stage, so it keeps its shape on the way into the
@@ -1117,6 +1129,7 @@ export default function StudioRoom({
         hero.style.transition = "none";
         hero.style.pointerEvents = "none";
       }
+      measureRide();
       const ride = (_e: number, k: number) => {
         placeHero(screenMapping(), smoothstep(0, 0.35, k), 1 - smoothstep(0.35, 0.8, k));
       };
@@ -1168,6 +1181,7 @@ export default function StudioRoom({
         hero.style.pointerEvents = "none";
         hero.removeAttribute("data-gone");
       }
+      measureRide();
       placeHero(screenMapping(), 1, 0);
       moveTo(closeUp(), 1400, finish, (_e, k) => {
         placeHero(screenMapping(), 1 - smoothstep(0.65, 1, k), smoothstep(0.2, 0.6, k));
@@ -1941,6 +1955,7 @@ export default function StudioRoom({
         look.yaw += 1e-3;
       }
       layoutHero();
+      rideBox = null;
       // Rotating a phone to landscape swaps the head turn for the orbit, which allows less yaw.
       const lim = yawLimit();
       look.dragYaw = clamp(look.dragYaw, -lim, lim);
@@ -2059,6 +2074,7 @@ export default function StudioRoom({
       }
 
       if (tween) {
+        if (tween.t0 < 0) tween.t0 = now;
         const k = Math.min(1, (now - tween.t0) / tween.ms);
         const e = easeInOutCubic(k);
         cam.pos.lerpVectors(tween.from.pos, tween.to.pos, e);
