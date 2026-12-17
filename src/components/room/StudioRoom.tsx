@@ -1927,22 +1927,36 @@ export default function StudioRoom({
     // (see lib/phoneBars).
     const holdRunway = () => holdStageRunway(stage);
 
+    // What the last resize sized everything to. Phones send a window resize every time Safari's
+    // bars slide, while the stage (sized in svh) stays put; redoing the work below for those would
+    // reallocate and blank the canvas's drawing buffer and repaint the hero's texture mid-gesture.
+    let sizedFor = "";
     function resize() {
       // The stage folds down to the hero in plain view; switching back resizes it again.
-      if (!stage || !canvas || inPlain()) return;
+      if (!stage || !canvas || inPlain()) {
+        sizedFor = "";
+        return;
+      }
       setBars();
       holdRunway();
       const r = stage.getBoundingClientRect();
-      if (!r.width || !r.height) return;
-      const aspect = r.width / r.height;
+      if (!r.width || !r.height) {
+        sizedFor = "";
+        return;
+      }
       // On phones the canvas runs past the stage, under Safari's toolbar. Size the buffer to the
       // canvas and frame the camera to the stage, so the extra rows only continue the picture.
-      const canvasH = Math.max(r.height, canvas.getBoundingClientRect().height);
+      const cr = canvas.getBoundingClientRect();
+      const canvasH = Math.max(r.height, cr.height);
+      // The canvas starts above the stage by the same amount it runs past it below.
+      const above = Math.max(0, r.top - cr.top);
+      const key = `${r.width}x${r.height}/${canvasH}/${above}`;
+      if (key === sizedFor) return;
+      sizedFor = key;
+      const aspect = r.width / r.height;
       renderer.setSize(r.width, canvasH, false);
       sizeFocusMask();
       camera.aspect = aspect;
-      // The canvas starts above the stage by the same amount it runs past it below.
-      const above = Math.max(0, r.top - canvas.getBoundingClientRect().top);
       if (canvasH > r.height + 1) camera.setViewOffset(r.width, r.height, 0, -above, r.width, canvasH);
       else camera.clearViewOffset();
       // Fitted to the room, not to a list of screens: the floor starts at the front of the

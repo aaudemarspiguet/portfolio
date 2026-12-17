@@ -30,7 +30,7 @@ function smallViewportHeight(): number {
 export function setBars(): void {
   const html = document.documentElement;
   if (!barsOn()) {
-    html.style.removeProperty("--bars");
+    if (html.style.getPropertyValue("--bars")) html.style.removeProperty("--bars");
     return;
   }
   // iOS keeps screen.width and height in portrait, so pick the side that matches the window.
@@ -40,7 +40,10 @@ export function setBars(): void {
     : Math.min(window.screen.width, window.screen.height);
   // A sanity cap, as a share of the screen, so a stale reading mid-rotation can't add a huge gap.
   const bars = Math.min(screenH * 0.35, Math.max(0, Math.round(screenH - smallViewportHeight())));
-  html.style.setProperty("--bars", `${bars}px`);
+  // Every resize lands here, and Safari sends one each time its bars slide. Writing the root's
+  // style restyles the whole page, so only write when the value really changes.
+  const next = `${bars}px`;
+  if (html.style.getPropertyValue("--bars") !== next) html.style.setProperty("--bars", next);
 }
 
 /** Where the page rests at its top: the stage's (and so the hero's) place on the page. */
