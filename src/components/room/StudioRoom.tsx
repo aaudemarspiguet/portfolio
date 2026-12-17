@@ -315,27 +315,86 @@ export default function StudioRoom({
     let texturesDone = false;
     let fontsDone = !document.fonts?.load;
     let readyEmitted = false;
+    let warming = false;
+    let disposed = false;
     let safetyTimer: ReturnType<typeof setTimeout> | null = null;
     let fontTimer: ReturnType<typeof setTimeout> | null = null;
 
     const tryFinishLoad = () => {
-      if (readyEmitted || !sceneBuilt) return;
+      if (readyEmitted || warming || !sceneBuilt) return;
       if (!texturesDone || !fontsDone) return;
-      readyEmitted = true;
+      warming = true;
       if (safetyTimer) clearTimeout(safetyTimer);
       if (fontTimer) clearTimeout(fontTimer);
       redrawHero();
       redrawNeon();
-      if (shadowDirty) {
-        renderer.shadowMap.needsUpdate = true;
-        shadowDirty = false;
-        shadowRedraws++;
-      }
-      renderer.render(scene, camera);
-      needsFrame = false;
-      callbacksRef.current.onProgress?.(1);
-      callbacksRef.current.onReady();
+      void warmUpGpu().then(() => {
+        if (disposed) return;
+        readyEmitted = true;
+        if (shadowDirty) {
+          renderer.shadowMap.needsUpdate = true;
+          shadowDirty = false;
+          shadowRedraws++;
+        }
+        renderer.render(scene, camera);
+        needsFrame = false;
+        callbacksRef.current.onProgress?.(1);
+        callbacksRef.current.onReady();
+      });
     };
+
+    // The start screen covers the room and the close-up culls nearly all of it, so the first ride
+    // out to the wide shot is where the GPU meets most of the room for the first time. Without this
+    // it compiles a shader program per new material and decodes and uploads every cover image in
+    // the middle of that ride, and the ride stutters. Do it all here, behind the boot screen.
+    async function warmUpGpu() {
+      const textures = new Set<THREE.Texture>();
+      scene.traverse((o) => {
+        const m = (o as THREE.Mesh).material;
+        (Array.isArray(m) ? m : m ? [m] : []).forEach((mat) => {
+          Object.values(mat).forEach((v) => {
+            if ((v as THREE.Texture | null)?.isTexture) textures.add(v as THREE.Texture);
+          });
+        });
+        // The other theme's cover isn't on a material yet; the first theme switch would upload it.
+        (o.userData.extraTextures as THREE.Texture[] | undefined)?.forEach((t) => textures.add(t));
+      });
+      textures.forEach((t) => {
+        if (t.image) renderer.initTexture(t);
+      });
+
+      // compileAsync waits on KHR_parallel_shader_compile where the GPU has it, so the boot screen
+      // keeps animating while the driver works. Capped: a slow driver only holds the boot longer.
+      try {
+        await Promise.race([
+          renderer.compileAsync(scene, camera),
+          new Promise((resolve) => setTimeout(resolve, 2500)),
+        ]);
+      } catch {}
+      if (disposed) return;
+
+      // Draw the wide shot and the tour's spotlight passes once. The boot screen covers the canvas,
+      // and the camera is back on the close-up before the browser shows this frame. Drawing is what
+      // finishes the programs compileAsync started and builds the spotlight's override variants.
+      camera.position.copy(WIDE.pos);
+      camera.lookAt(WIDE.look);
+      renderer.render(scene, camera);
+      // The spotlight's white pass sees the room through the tour layer alone, so no lights reach
+      // it and it needs light-free variants of its own. Put the whole room (but not its lights) on
+      // that layer for this one draw.
+      const onLayer: THREE.Object3D[] = [];
+      scene.traverse((o) => {
+        if (!(o as THREE.Light).isLight) onLayer.push(o);
+      });
+      onLayer.forEach((o) => o.layers.enable(TOUR_LAYER));
+      const focusWas = focus.cur;
+      focus.cur = 1;
+      drawFocus();
+      focus.cur = focusWas;
+      onLayer.forEach((o) => o.layers.disable(TOUR_LAYER));
+      camera.position.copy(cam.pos);
+      camera.lookAt(cam.look);
+    }
 
     const roomProjects = mapRoomProjects(projects);
     const refs: RoomSceneRefs = buildRoomScene(
@@ -2181,6 +2240,7 @@ export default function StudioRoom({
 
     return () => {
       readyEmitted = true;
+      disposed = true;
       if (safetyTimer) clearTimeout(safetyTimer);
       if (fontTimer) clearTimeout(fontTimer);
       cancelAnimationFrame(rafId);
