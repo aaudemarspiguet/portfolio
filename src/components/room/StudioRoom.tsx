@@ -293,11 +293,30 @@ export default function StudioRoom({
     renderer.setPixelRatio(dpr);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.shadowMap.enabled = !flags.noshadow;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    // three r187 dropped PCFSoftShadowMap: it falls back to PCF with a console warning.
+    renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.shadowMap.autoUpdate = false;
 
+    // Shadow maps redraw only when something moves. A full redraw (load, theme switch) covers every
+    // shadowed light. A prop's swing (litShadowDirty) redraws only the lights that are on, since an
+    // unlit light's shadow can't be seen: in day mode a guitar strum redraws the sun's one map, not
+    // also two six-face lamp cube maps and a spot on every frame. The lamps' maps are redrawn in full
+    // the moment night mode turns them on.
     let shadowDirty = true;
+    let litShadowDirty = false;
     let shadowRedraws = 0;
+    type ShadowLight = THREE.Light & { shadow: THREE.LightShadow };
+    const shadowLights: ShadowLight[] = [];
+    function flushShadows() {
+      if (!shadowDirty && !litShadowDirty) return;
+      shadowLights.forEach((l) => {
+        l.shadow.needsUpdate = shadowDirty || l.intensity > 0;
+      });
+      renderer.shadowMap.needsUpdate = true;
+      shadowDirty = false;
+      litShadowDirty = false;
+      shadowRedraws++;
+    }
     let needsFrame = true;
     function renderOnce() {
       needsFrame = true;
@@ -331,11 +350,7 @@ export default function StudioRoom({
       void warmUpGpu().then(() => {
         if (disposed) return;
         readyEmitted = true;
-        if (shadowDirty) {
-          renderer.shadowMap.needsUpdate = true;
-          shadowDirty = false;
-          shadowRedraws++;
-        }
+        flushShadows();
         renderer.render(scene, camera);
         needsFrame = false;
         callbacksRef.current.onProgress?.(1);
@@ -502,6 +517,13 @@ export default function StudioRoom({
     // A shadowed light costs a shadow-map lookup on every pixel of every frame, so phones (already
     // capped at 1.5x DPR) keep the fan light unshadowed; the lamp and sun still cast theirs.
     refs.fanLight.castShadow = !isCoarse;
+    scene.traverse((o) => {
+      const l = o as THREE.Light & { shadow?: THREE.LightShadow };
+      if (l.isLight && l.castShadow && l.shadow) {
+        l.shadow.autoUpdate = false;
+        shadowLights.push(l as ShadowLight);
+      }
+    });
 
     /* Day / Night theme synchronization */
     let flickerUntil = 0;
@@ -2116,7 +2138,7 @@ export default function StudioRoom({
       }
 
       if (swingStart >= 0) {
-        shadowDirty = true;
+        litShadowDirty = true;
         const t = (now - swingStart) / 1000;
         refs.guitar.rotation.z = reduced ? 0 : 0.09 * Math.exp(-2.2 * t) * Math.sin(t * 9);
         animating = true;
@@ -2128,7 +2150,7 @@ export default function StudioRoom({
 
       const posterTarget = posterStraight ? 0 : 0.06;
       if (Math.abs(refs.poster.rotation.z - posterTarget) > 0.0005) {
-        shadowDirty = true;
+        litShadowDirty = true;
         refs.poster.rotation.z += (posterTarget - refs.poster.rotation.z) * (reduced ? 1 : 0.12);
         animating = true;
       }
@@ -2229,11 +2251,7 @@ export default function StudioRoom({
       }
       if (drawing) {
         const tRender0 = flags.debug ? performance.now() : 0;
-        if (shadowDirty) {
-          renderer.shadowMap.needsUpdate = true;
-          shadowDirty = false;
-          shadowRedraws++;
-        }
+        flushShadows();
         renderer.render(scene, camera);
         needsFrame = false;
         lastDraw = now;
@@ -2251,11 +2269,7 @@ export default function StudioRoom({
     }
 
     resize();
-    if (shadowDirty) {
-      renderer.shadowMap.needsUpdate = true;
-      shadowDirty = false;
-      shadowRedraws++;
-    }
+    flushShadows();
     renderer.render(scene, camera);
     needsFrame = false;
     sceneBuilt = true;
