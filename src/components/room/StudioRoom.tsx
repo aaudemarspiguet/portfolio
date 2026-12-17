@@ -454,7 +454,15 @@ export default function StudioRoom({
         target.idle.map = idleTex;
         target.idle.needsUpdate = true;
       }
+      uploadNow(idleTex);
       renderOnce();
+    }
+    // A redrawn screen texture otherwise uploads the next time it's drawn on screen. The screen
+    // that isn't the hero (the phone on a wide stage, the iMac on a phone) is out of shot at the
+    // start, so that upload, megabytes for the phone's tall screen, landed in the middle of the ride
+    // into the room. Upload it now, while the view is still.
+    function uploadNow(t: THREE.Texture | null | undefined) {
+      if (t?.image) renderer.initTexture(t);
     }
     function redrawHero() {
       // In plain view the hero is laid out as the page's first block, not the screen, so wait.
@@ -466,6 +474,7 @@ export default function StudioRoom({
       heroTex = nextTex;
       target.mat.map = heroTex;
       target.mat.needsUpdate = true;
+      uploadNow(heroTex);
       redrawIdle();
     }
 
@@ -473,9 +482,21 @@ export default function StudioRoom({
     let clockTimer: ReturnType<typeof setTimeout> | null = null;
     function tickClock() {
       clockTimer = setTimeout(() => {
-        if (!document.hidden) redrawIdle();
+        if (!document.hidden) redrawIdleWhenStill();
         tickClock();
       }, msToNextMinute());
+    }
+    // The clock's redraw uploads a whole screen texture; a minute that turns mid-ride waits for the
+    // camera to stop.
+    let stillTimer: ReturnType<typeof setTimeout> | null = null;
+    function redrawIdleWhenStill() {
+      stillTimer = null;
+      if (disposed) return;
+      if (busy) {
+        stillTimer = setTimeout(redrawIdleWhenStill, 400);
+        return;
+      }
+      redrawIdle();
     }
     tickClock();
     // Hidden tabs skip the minute redraw, so catch the clock up as soon as the tab is shown again.
@@ -487,6 +508,7 @@ export default function StudioRoom({
     function redrawNeon() {
       const neonFamily = getComputedStyle(document.documentElement).getPropertyValue("--font-neon").trim();
       refs.updateNeonTexture(neonFamily || undefined);
+      uploadNow(refs.neonMat.map);
       renderOnce();
     }
 
@@ -2334,6 +2356,7 @@ export default function StudioRoom({
       if (tourTimer) clearTimeout(tourTimer);
       clearFocus();
       if (clockTimer) clearTimeout(clockTimer);
+      if (stillTimer) clearTimeout(stillTimer);
       document.removeEventListener("visibilitychange", onVisibility);
       registerActions(null);
       registerRoomCommands(null);
