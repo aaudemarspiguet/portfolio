@@ -113,6 +113,10 @@ export function TypingTagline({
   // The home page keeps both heroes mounted and hides one; only a copy on screen keeps it typing.
   const rootRef = useRef<HTMLDivElement>(null);
   const [onScreen, setOnScreen] = useState(true);
+  // In the room the hero rides off with the camera, then waits invisible. The observer above sees
+  // neither (the element never leaves the screen), so read the room's own flags. Typing during a
+  // ride would repaint the flying hero on every keystroke.
+  const [hostAway, setHostAway] = useState(false);
 
   useEffect(() => {
     const el = rootRef.current;
@@ -123,10 +127,20 @@ export function TypingTagline({
   }, []);
 
   useEffect(() => {
-    if (reduced || !onScreen || lines.length === 0) return;
+    const host = rootRef.current?.closest<HTMLElement>(".ln-room-hero");
+    if (!host || typeof MutationObserver === "undefined") return;
+    const sync = () => setHostAway(host.hasAttribute("data-gone") || host.hasAttribute("data-riding"));
+    sync();
+    const mo = new MutationObserver(sync);
+    mo.observe(host, { attributes: true, attributeFilter: ["data-gone", "data-riding"] });
+    return () => mo.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (reduced || !onScreen || hostAway || lines.length === 0) return;
     typer.setActive(1);
     return () => typer.setActive(-1);
-  }, [typer, reduced, onScreen, lines.length]);
+  }, [typer, reduced, onScreen, hostAway, lines.length]);
 
   if (lines.length === 0) return null;
   const full = lines[index % lines.length];
