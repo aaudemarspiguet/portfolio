@@ -1870,8 +1870,26 @@ export default function StudioRoom({
       }
     }
 
+    // A mouse can report moves several times per frame (high-rate mice up to 1000 a second), and
+    // each one raycast the room and forced a style pass. Handle the latest one once per frame.
+    let pendingMove: PointerEvent | null = null;
+    let moveRaf = 0;
     function onPointerMove(e: PointerEvent) {
+      pendingMove = e;
+      if (!moveRaf) moveRaf = requestAnimationFrame(flushPointerMove);
+    }
+    function flushPointerMove() {
+      moveRaf = 0;
+      const e = pendingMove;
+      pendingMove = null;
+      if (e) handlePointerMove(e);
+    }
+    function handlePointerMove(e: PointerEvent) {
       const dot = dotRef.current;
+      const live = entered && !busy && !peekRef.current && e.pointerType !== "touch";
+      // Every read before any write, so the frame lays out once.
+      const hitObj = live ? raycastAt(e.clientX, e.clientY) : null;
+      const r = live ? stage!.getBoundingClientRect() : null;
       if (dot && e.pointerType === "mouse") {
         const onRoom = e.target === canvas && !peekRef.current;
         dot.classList.toggle("is-on", onRoom);
@@ -1879,17 +1897,18 @@ export default function StudioRoom({
           dot.style.transform = `translate3d(${e.clientX}px,${e.clientY}px,0)`;
         }
       }
-      if (!entered || busy || peekRef.current || e.pointerType === "touch") return;
-      const hitObj = raycastAt(e.clientX, e.clientY);
+      if (!live || !r) return;
       hovered = hitObj;
       canvas!.style.cursor = hovered ? "pointer" : "default";
       dot?.classList.toggle("is-hot", Boolean(hovered));
-      const r = stage!.getBoundingClientRect();
       if (hovered) showTag(hovered, e.clientX - r.left, e.clientY - r.top);
       else hideTag();
     }
 
     function onPointerLeave() {
+      if (moveRaf) cancelAnimationFrame(moveRaf);
+      moveRaf = 0;
+      pendingMove = null;
       hovered = null;
       dotRef.current?.classList.remove("is-on", "is-hot");
       hideTag();
@@ -2333,6 +2352,7 @@ export default function StudioRoom({
       canvas.removeEventListener("touchmove", onTouchMove);
       canvas.removeEventListener("touchend", onTouchEnd);
       canvas.removeEventListener("pointermove", onPointerMove);
+      if (moveRaf) cancelAnimationFrame(moveRaf);
       canvas.removeEventListener("pointerleave", onPointerLeave);
       canvas.removeEventListener("click", onCanvasClick);
       canvas.removeEventListener("contextmenu", onCanvasContextMenu);
